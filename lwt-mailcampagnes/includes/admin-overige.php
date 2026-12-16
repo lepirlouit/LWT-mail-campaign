@@ -271,6 +271,7 @@ function lwt_mc_pagina_instellingen()
     $rollen = wp_roles()->get_names();
     $kolommen = lwt_mc_ledenlijst_kolommen();
     $aantal_leden = count(lwt_mc_ontvangers('leden'));
+    $aantal_vorig = lwt_mc_leden_uit_ledenlijst() ? count(lwt_mc_ontvangers('leden_vorig')) : 0;
     $volgende = wp_next_scheduled('lwt_mc_tik');
     ?>
     <div class="wrap lwt-mc">
@@ -280,26 +281,33 @@ function lwt_mc_pagina_instellingen()
             <?php wp_nonce_field('lwt_mc_instellingen'); ?>
             <input type="hidden" name="action" value="lwt_mc_instellingen">
 
-            <h2>Huidige leden</h2>
+            <h2>Leden</h2>
             <table class="form-table" role="presentation">
-                <tr><th>Wie is een huidig lid?</th><td>
+                <tr><th>Wie is lid?</th><td>
                     <label><input type="radio" name="leden_modus" value="rollen" <?php checked($i('leden_modus'), 'rollen'); ?>> De gebruikers met een van deze rollen:</label>
                     <div class="lwt-mc-rollen">
                         <?php foreach ($rollen as $slug => $naam) : ?>
                             <label class="lwt-mc-vinkje"><input type="checkbox" name="leden_rollen[]" value="<?php echo esc_attr($slug); ?>" <?php checked(in_array($slug, (array) $i('leden_rollen'), true)); ?>> <?php echo esc_html(translate_user_role($naam)); ?> <code><?php echo esc_html($slug); ?></code></label>
                         <?php endforeach; ?>
                     </div>
-                    <label><input type="radio" name="leden_modus" value="ledenlijst" <?php checked($i('leden_modus'), 'ledenlijst'); ?> <?php disabled(!$kolommen); ?>> De rijen van de tabel <code>ledenlijst</code> waar</label>
-                    <select name="ledenlijst_kolom">
+                    <label><input type="radio" name="leden_modus" value="ledenlijst" <?php checked($i('leden_modus'), 'ledenlijst'); ?> <?php disabled(!$kolommen); ?>> De tabel <code>ledenlijst</code> (bij elke campagne kies je « Leden dit jaar » en/of « Leden vorig jaar »)</label>
+                    <div class="lwt-mc-rollen">
+                    Leden dit jaar: kolom <select name="ledenlijst_kolom">
                         <?php foreach ($kolommen as $k) : ?>
                             <option value="<?php echo esc_attr($k); ?>" <?php selected($i('ledenlijst_kolom'), $k); ?>><?php echo esc_html($k); ?></option>
                         <?php endforeach; ?>
-                    </select>
-                    = <input type="text" name="ledenlijst_waarde" value="<?php echo esc_attr($i('ledenlijst_waarde')); ?>" size="8">
+                    </select><br>
+                    Leden vorig jaar: kolom <select name="ledenlijst_kolom_vorig">
+                        <?php foreach ($kolommen as $k) : ?>
+                            <option value="<?php echo esc_attr($k); ?>" <?php selected($i('ledenlijst_kolom_vorig'), $k); ?>><?php echo esc_html($k); ?></option>
+                        <?php endforeach; ?>
+                    </select><br>
+                    Waarde voor « lid »: <input type="text" name="ledenlijst_waarde" value="<?php echo esc_attr($i('ledenlijst_waarde')); ?>" size="8">
+                    </div>
                     <p class="description">Naam en e-mail komen uit <code>ledenlijst</code> (een lid heeft geen account op de site nodig). Hoofdletters tellen niet: « ja » = « Ja ».
                     <?php if (!$kolommen) : ?><br><strong>Tabel <code>ledenlijst</code> niet gevonden.</strong><?php endif; ?></p>
                     <p><label><input type="checkbox" name="um_goedgekeurd" value="1" <?php checked((int) $i('um_goedgekeurd'), 1); ?>> Bij rollen: gebruikers overslaan die Ultimate Member niet goedgekeurd heeft (in afwachting, afgewezen, gedeactiveerd)</label></p>
-                    <p class="description">Met de huidige instellingen: <strong><?php echo (int) $aantal_leden; ?></strong> adressen van leden (zonder afgemelde adressen).</p>
+                    <p class="description">Met de huidige instellingen: <strong><?php echo (int) $aantal_leden; ?></strong> adressen van leden dit jaar, <strong><?php echo (int) $aantal_vorig; ?></strong> van leden vorig jaar (zonder afgemelde adressen).</p>
                 </td></tr>
             </table>
 
@@ -307,7 +315,7 @@ function lwt_mc_pagina_instellingen()
             <table class="form-table" role="presentation">
                 <tr><th><label for="afzender_naam">Naam van de afzender</label></th><td><input type="text" id="afzender_naam" name="afzender_naam" class="regular-text" value="<?php echo esc_attr($i('afzender_naam')); ?>"></td></tr>
                 <tr><th><label for="afzender_email">Adres van de afzender</label></th><td><input type="email" id="afzender_email" name="afzender_email" class="regular-text" value="<?php echo esc_attr($i('afzender_email')); ?>">
-                    <p class="description">Leeg: het adres van WP Mail SMTP / WordPress. Gebruik een adres van het domein van de site (SPF, DKIM), anders belanden de e-mails in de spam.</p></td></tr>
+                    <p class="description">Leeg: het adres van WP Mail SMTP / WordPress. WP Mail SMTP kan het afzenderadres afdwingen. Gebruik een adres van het domein van de site (SPF, DKIM), anders belanden de e-mails in de spam.</p></td></tr>
                 <tr><th><label for="antwoord_email">Antwoorden naar</label></th><td><input type="email" id="antwoord_email" name="antwoord_email" class="regular-text" value="<?php echo esc_attr($i('antwoord_email')); ?>">
                     <p class="description">Optioneel (Reply-To). Ook getoond op de afmeldpagina.</p></td></tr>
             </table>
@@ -315,7 +323,10 @@ function lwt_mc_pagina_instellingen()
             <h2>Opmaak</h2>
             <table class="form-table" role="presentation">
                 <tr><th><label for="kop">Titel bovenaan de e-mail</label></th><td><input type="text" id="kop" name="kop" class="regular-text" value="<?php echo esc_attr($i('kop')); ?>"></td></tr>
-                <tr><th><label for="kleur">Kleur</label></th><td><input type="color" id="kleur" name="kleur" value="<?php echo esc_attr(lwt_mc_kleur()); ?>"></td></tr>
+                <tr><th><label for="logo">Logo bovenaan</label></th><td><input type="url" id="logo" name="logo" class="large-text" value="<?php echo esc_attr(lwt_mc_logo()); ?>">
+                    <p class="description">Adres van een afbeelding (bv. uit de mediabibliotheek), ongeveer 500 × 130 px. Leeg: de titel hieronder in tekst.</p></td></tr>
+                <tr><th><label for="kleur">Accentkleur</label></th><td><input type="color" id="kleur" name="kleur" value="<?php echo esc_attr(lwt_mc_kleur()); ?>"></td></tr>
+                <tr><th><label for="voet_adres">Adres in de voet</label></th><td><textarea id="voet_adres" name="voet_adres" rows="2" class="regular-text"><?php echo esc_textarea($i('voet_adres')); ?></textarea></td></tr>
                 <tr><th><label for="voet_lid">Voettekst voor leden</label></th><td><input type="text" id="voet_lid" name="voet_lid" class="large-text" value="<?php echo esc_attr($i('voet_lid')); ?>"></td></tr>
                 <tr><th><label for="voet_sympathisant">Voettekst voor sympathisanten</label></th><td><input type="text" id="voet_sympathisant" name="voet_sympathisant" class="large-text" value="<?php echo esc_attr($i('voet_sympathisant')); ?>">
                     <p class="description">Gevolgd door de link « Geen e-mails meer ontvangen ». Variabelen toegelaten, bv. {{site_naam}}.</p></td></tr>
@@ -356,10 +367,13 @@ add_action('admin_post_lwt_mc_instellingen', function () {
         'afzender_email'    => $email('afzender_email'),
         'antwoord_email'    => $email('antwoord_email'),
         'kop'               => lwt_mc_post('kop', get_bloginfo('name')),
-        'kleur'             => $kleur ? $kleur : '#14315b',
+        'kleur'             => $kleur ? $kleur : '#eb0029',
+        'logo'              => esc_url_raw(isset($_POST['logo']) ? trim(wp_unslash($_POST['logo'])) : ''),
+        'voet_adres'        => isset($_POST['voet_adres']) ? sanitize_textarea_field(wp_unslash($_POST['voet_adres'])) : '',
         'leden_modus'       => lwt_mc_post('leden_modus') === 'ledenlijst' ? 'ledenlijst' : 'rollen',
         'leden_rollen'      => $rollen('leden_rollen'),
         'ledenlijst_kolom'  => in_array(lwt_mc_post('ledenlijst_kolom'), lwt_mc_ledenlijst_kolommen(), true) ? lwt_mc_post('ledenlijst_kolom') : 'lid',
+        'ledenlijst_kolom_vorig' => in_array(lwt_mc_post('ledenlijst_kolom_vorig'), lwt_mc_ledenlijst_kolommen(), true) ? lwt_mc_post('ledenlijst_kolom_vorig') : 'lid2022',
         'ledenlijst_waarde' => lwt_mc_post('ledenlijst_waarde', 'ja'),
         'um_goedgekeurd'    => empty($_POST['um_goedgekeurd']) ? 0 : 1,
         'toegang_rollen'    => $rollen('toegang_rollen'),

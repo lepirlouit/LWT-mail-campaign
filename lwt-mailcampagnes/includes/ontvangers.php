@@ -1,7 +1,8 @@
 <?php
 // Doelgroepen en ontvangers van een campagne.
 // Een doelgroep is een lijst groepen gescheiden door « | »:
-//   leden            de huidige leden (zie Instellingen: rollen of tabel ledenlijst)
+//   leden            de leden van dit jaar (Instellingen: tabel ledenlijst, kolom lid; of WordPress-rollen)
+//   leden_vorig      de leden van vorig jaar (tabel ledenlijst, kolom lid2022)
 //   sympathisanten   de actieve sympathisanten (beheerd in de plugin)
 //   rol:<slug>       de WordPress-gebruikers met die rol
 
@@ -15,7 +16,7 @@ function lwt_mc_groepen($doelgroep)
     $groepen = array();
     foreach (explode('|', (string) $doelgroep) as $g) {
         $g = trim($g);
-        if ($g === 'leden' || $g === 'sympathisanten') {
+        if ($g === 'leden' || $g === 'leden_vorig' || $g === 'sympathisanten') {
             $groepen[$g] = $g;
         } elseif (strpos($g, 'rol:') === 0 && preg_match('/^[a-z0-9_-]+$/i', substr($g, 4))) {
             $groepen[$g] = $g;
@@ -33,7 +34,10 @@ function lwt_mc_doelgroep_schrijven(array $waarden)
 function lwt_mc_groep_label($g)
 {
     if ($g === 'leden') {
-        return 'Huidige leden';
+        return 'Leden dit jaar';
+    }
+    if ($g === 'leden_vorig') {
+        return 'Leden vorig jaar';
     }
     if ($g === 'sympathisanten') {
         return 'Sympathisanten';
@@ -52,7 +56,11 @@ function lwt_mc_doelgroep_label($doelgroep)
 /** Alle groepen die in het formulier aangeboden worden: sleutel → label. */
 function lwt_mc_beschikbare_groepen()
 {
-    $groepen = array('leden' => 'Huidige leden', 'sympathisanten' => 'Sympathisanten');
+    $groepen = array('leden' => 'Leden dit jaar');
+    if (lwt_mc_leden_uit_ledenlijst()) {
+        $groepen['leden_vorig'] = 'Leden vorig jaar';
+    }
+    $groepen['sympathisanten'] = 'Sympathisanten';
     foreach (wp_roles()->get_names() as $slug => $naam) {
         $groepen['rol:' . $slug] = 'Rol « ' . translate_user_role($naam) . ' »';
     }
@@ -77,11 +85,17 @@ function lwt_mc_ledenlijst_kolommen()
     return $wpdb->get_col('SHOW COLUMNS FROM ledenlijst');
 }
 
+/** Kolom van ledenlijst die aangeeft wie lid is: dit jaar (« leden ») of vorig jaar (« leden_vorig »). */
+function lwt_mc_ledenlijst_kolom($groep = 'leden')
+{
+    return (string) lwt_mc_instelling($groep === 'leden_vorig' ? 'ledenlijst_kolom_vorig' : 'ledenlijst_kolom');
+}
+
 /** Waar als de tabel ledenlijst bestaat, met e-mail, voornaam, naam en de kolom die aangeeft wie lid is. */
-function lwt_mc_ledenlijst_bruikbaar()
+function lwt_mc_ledenlijst_bruikbaar($groep = 'leden')
 {
     $kolommen = lwt_mc_ledenlijst_kolommen();
-    return !array_diff(array('email', 'voornaam', 'naam', lwt_mc_instelling('ledenlijst_kolom')), $kolommen);
+    return !array_diff(array('email', 'voornaam', 'naam', lwt_mc_ledenlijst_kolom($groep)), $kolommen);
 }
 
 /**
@@ -90,13 +104,13 @@ function lwt_mc_ledenlijst_bruikbaar()
  * geen account op de site te hebben. Een veld met meerdere adressen (gescheiden door ; , / of spaties) geeft
  * meerdere regels.
  */
-function lwt_mc_leden_ledenlijst()
+function lwt_mc_leden_ledenlijst($groep = 'leden')
 {
     global $wpdb;
-    if (!lwt_mc_ledenlijst_bruikbaar()) {
+    if (!lwt_mc_ledenlijst_bruikbaar($groep)) {
         return array();
     }
-    $kolom = lwt_mc_instelling('ledenlijst_kolom');
+    $kolom = lwt_mc_ledenlijst_kolom($groep);
     $waarde = strtolower(trim((string) lwt_mc_instelling('ledenlijst_waarde')));
     $rijen = $wpdb->get_results($wpdb->prepare(
         "SELECT voornaam, naam, email FROM ledenlijst WHERE LOWER(TRIM(`" . esc_sql($kolom) . "`)) = %s AND email LIKE %s ORDER BY naam, voornaam",
@@ -183,9 +197,13 @@ function lwt_mc_ontvangers($doelgroep)
         $gezien[$email] = $r;
     };
 
-    if (in_array('leden', $groepen, true) && lwt_mc_leden_uit_ledenlijst()) {
-        foreach (lwt_mc_leden_ledenlijst() as $r) {
-            $voeg_toe($r);
+    if (lwt_mc_leden_uit_ledenlijst()) {
+        foreach (array('leden', 'leden_vorig') as $groep) {
+            if (in_array($groep, $groepen, true)) {
+                foreach (lwt_mc_leden_ledenlijst($groep) as $r) {
+                    $voeg_toe($r);
+                }
+            }
         }
     }
 

@@ -123,20 +123,22 @@ function lwt_mc_absoluut($adres, $basis)
 
 function lwt_mc_stijlen($grootte, $kleur)
 {
-    $p = "margin:0 0 {$grootte}px;font-size:{$grootte}px;line-height:1.55;color:#1d2433";
+    $donker = LWT_MC_DONKER;
+    $p = "margin:0 0 {$grootte}px;font-size:{$grootte}px;line-height:1.6;color:#3a3a3a";
     return array(
         'p'          => $p,
         'div'        => $p,
-        'h2'         => "margin:24px 0 12px;font-weight:700;font-size:24px;line-height:1.25;color:$kleur",
-        'h3'         => "margin:20px 0 8px;font-size:18px;font-weight:700;color:$kleur",
-        'h4'         => "margin:16px 0 6px;font-size:16px;font-weight:700;color:$kleur",
+        'h2'         => "margin:28px 0 10px;font-weight:800;font-size:21px;line-height:1.3;color:$donker",
+        'h3'         => "margin:22px 0 8px;font-size:17px;font-weight:800;color:$kleur",
+        'h4'         => "margin:18px 0 6px;font-size:15px;font-weight:800;color:$donker;text-transform:uppercase;letter-spacing:.5px",
         'ul'         => "$p;padding-left:22px",
         'ol'         => "$p;padding-left:22px",
         'li'         => 'margin:0 0 6px',
-        'a'          => "color:$kleur;font-weight:600",
-        'blockquote' => "margin:0 0 16px;padding:4px 0 4px 16px;border-left:3px solid $kleur;color:#4b5563",
-        'hr'         => 'border:0;border-top:1px solid #e5e7eb;margin:24px 0',
-        'img'        => 'max-width:100%;height:auto;border:0',
+        'a'          => "color:$kleur;font-weight:700;text-decoration:underline",
+        'strong'     => "color:$donker",
+        'blockquote' => "margin:0 0 18px;padding:16px 18px 2px;border-left:4px solid $kleur;background:#fdf2f4;color:$donker;border-radius:0 8px 8px 0",
+        'hr'         => 'border:0;border-top:1px solid #e7e5e4;margin:28px 0',
+        'img'        => 'max-width:100%;height:auto;border:0;border-radius:6px',
         'sup'        => 'font-size:70%;line-height:0',
     );
 }
@@ -225,10 +227,21 @@ function lwt_mc_naar_tekst($html, array $vars = array(), $basis = '')
     return lwt_mc_vervangen(trim($t), $vars);
 }
 
+/** Donkere kleur van het logo (tekst, titels, voet). */
+define('LWT_MC_DONKER', '#2e2b26');
+
+/** Accentkleur (standaard het rood van het LWT-logo). */
 function lwt_mc_kleur()
 {
     $k = sanitize_hex_color(lwt_mc_instelling('kleur'));
-    return $k ? $k : '#14315b';
+    return $k ? $k : '#eb0029';
+}
+
+/** Adres van het logo bovenaan de e-mail (leeg: de titel in tekst). */
+function lwt_mc_logo()
+{
+    $logo = lwt_mc_instelling('logo');
+    return $logo === null ? LWT_MC_URL . 'assets/lwt-logo.png' : (string) $logo;
 }
 
 /**
@@ -255,7 +268,7 @@ function lwt_mc_email($inhoud, array $opties)
     }
     $kleur = lwt_mc_kleur();
     $html = $s
-        ? $c['html'] . "\n<div style=\"margin:24px 0 0;padding:16px 20px 4px;background:#f6f7f9;border-left:3px solid $kleur;border-radius:6px\">" . $s['html'] . '</div>'
+        ? $c['html'] . "\n<div style=\"margin:28px 0 0;padding:18px 0 2px;border-top:1px solid #e7e5e4\">" . $s['html'] . '</div>'
         : $c['html'];
     $tekst = $s ? $c['tekst'] . "\n\n" . $s['tekst'] : $c['tekst'];
     $onderwerp = lwt_mc_vervangen(isset($opties['onderwerp']) ? $opties['onderwerp'] : '', $vars);
@@ -263,26 +276,44 @@ function lwt_mc_email($inhoud, array $opties)
     $bron = (isset($opties['bron']) && $opties['bron'] === 'sympathisant') ? 'sympathisant' : 'lid';
     $voet = lwt_mc_vervangen(lwt_mc_instelling($bron === 'sympathisant' ? 'voet_sympathisant' : 'voet_lid'), $vars);
     $afmelden = isset($opties['afmelden']) ? $opties['afmelden'] : '';
-    $pied = esc_html($voet) . ($afmelden ? ' <a href="' . esc_url($afmelden) . '" style="color:#6b7280">Geen e-mails meer ontvangen</a>.' : '');
     $kop = lwt_mc_instelling('kop');
     $site = home_url('/');
+    $site_kort = preg_replace('#^https?://(www\.)?#', '', untrailingslashit($site));
+    $adres = trim((string) lwt_mc_instelling('voet_adres'));
     $pixel = isset($opties['pixel']) ? $opties['pixel'] : '';
+    $logo = lwt_mc_logo();
+    $donker = LWT_MC_DONKER;
+    $f = "font-family:'Helvetica Neue',Helvetica,Arial,sans-serif";
 
-    $volledig = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' . esc_html($onderwerp) . '</title></head>
-<body style="margin:0;padding:0;background:#f3f4f6">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f4f6"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:760px;background:#ffffff;border-radius:14px;overflow:hidden;font-family:-apple-system,\'Segoe UI\',Helvetica,Arial,sans-serif">
-<tr><td style="background:' . $kleur . ';padding:20px 28px;color:#ffffff;font-size:22px;font-weight:700">' . esc_html($kop) . '</td></tr>
-<tr><td style="padding:28px">
-' . $html . '
+    $kopblok = $logo
+        ? '<a href="' . esc_url($site) . '" style="text-decoration:none"><img src="' . esc_url($logo) . '" width="230" alt="' . esc_attr($kop) . '" style="display:block;margin:0 auto;width:230px;max-width:70%;height:auto;border:0"></a>'
+        : '<a href="' . esc_url($site) . '" style="color:' . $donker . ';text-decoration:none;font-size:22px;font-weight:800;letter-spacing:.5px">' . esc_html($kop) . '</a>';
+    $titel = $onderwerp !== ''
+        ? '<h1 style="margin:0 0 22px;font-size:26px;line-height:1.25;font-weight:800;color:' . $donker . ';' . $f . '">' . esc_html($onderwerp) . '</h1>'
+        : '';
+    $pied = '<p style="margin:0 0 6px;font-weight:700;color:#ffffff;font-size:14px">' . esc_html($kop) . '</p>'
+        . ($adres ? '<p style="margin:0 0 6px">' . nl2br(esc_html($adres)) . '</p>' : '')
+        . '<p style="margin:0 0 14px"><a href="' . esc_url($site) . '" style="color:#ffffff;text-decoration:underline">' . esc_html($site_kort) . '</a></p>'
+        . '<p style="margin:0">' . esc_html($voet)
+        . ($afmelden ? ' <a href="' . esc_url($afmelden) . '" style="color:#d6d3d1;text-decoration:underline">Geen e-mails meer ontvangen</a>.' : '') . '</p>';
+
+    $volledig = '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . esc_html($onderwerp) . '</title></head>
+<body style="margin:0;padding:0;background:#f5f5f4">
+<div style="display:none;max-height:0;overflow:hidden">' . esc_html(wp_trim_words($c['tekst'], 24, '…')) . '</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f5f4"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06);' . $f . '">
+<tr><td style="padding:26px 32px 22px;text-align:center;background:#ffffff">' . $kopblok . '</td></tr>
+<tr><td style="height:5px;line-height:5px;font-size:0;background:' . $kleur . '">&nbsp;</td></tr>
+<tr><td style="padding:32px 36px 12px">
+' . $titel . $html . '
 </td></tr>
-<tr><td style="padding:16px 28px;border-top:1px solid #e5e7eb;font-size:12px;line-height:1.5;color:#6b7280">' . $pied . '</td></tr>
+<tr><td style="padding:22px 36px 26px;background:' . $donker . ';color:#d6d3d1;font-size:12px;line-height:1.6;' . $f . '">' . $pied . '</td></tr>
 </table></td></tr></table>' . ($pixel ? '<img src="' . esc_url($pixel) . '" width="1" height="1" alt="" style="display:block;border:0">' : '') . '
 </body></html>';
 
     return array(
         'onderwerp' => $onderwerp,
         'html'      => $volledig,
-        'tekst'     => $tekst . "\n\n--\n" . $kop . ' — ' . $site . "\n" . $voet . ($afmelden ? "\nGeen e-mails meer ontvangen: " . $afmelden : '') . "\n",
+        'tekst'     => $tekst . "\n\n--\n" . $kop . ($adres ? "\n" . $adres : '') . "\n" . $site . "\n" . $voet . ($afmelden ? "\nGeen e-mails meer ontvangen: " . $afmelden : '') . "\n",
     );
 }

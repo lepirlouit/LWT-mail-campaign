@@ -50,6 +50,21 @@ function lwt_mc_activeren()
         $admin->add_cap(LWT_MC_RECHT);
     }
     lwt_mc_cron_plannen();
+    lwt_mc_standaard_handtekening();
+}
+
+/** Eerste handtekening, zoals in de nieuwsbrieven van de club. */
+function lwt_mc_standaard_handtekening()
+{
+    global $wpdb;
+    $tabel = lwt_mc_tabel('handtekeningen');
+    if (!(int) $wpdb->get_var("SELECT COUNT(*) FROM $tabel")) {
+        $wpdb->insert($tabel, array(
+            'naam'      => 'Het bestuur',
+            'html'      => '<p>Vriendelijke groeten,<br><strong>Het bestuur</strong><br>Leeuwse Wielertoeristen</p>',
+            'gewijzigd' => lwt_mc_nu(),
+        ));
+    }
 }
 
 function lwt_mc_deactiveren()

@@ -151,16 +151,17 @@ function lwt_mc_afmeldpagina($token)
 <title><?php echo esc_html($titel . ' · ' . get_bloginfo('name')); ?></title>
 <style>
   body { margin: 0; background: #f3f4f6; font: 16px/1.55 -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; color: #1d2433; }
-  .kop { background: <?php echo esc_html($kleur); ?>; color: #fff; padding: 18px 24px; font-size: 20px; font-weight: 700; }
-  .kop a { color: #fff; text-decoration: none; }
+  .kop { background: #fff; padding: 20px 24px; text-align: center; border-bottom: 5px solid <?php echo esc_html($kleur); ?>; }
+  .kop a { color: #2e2b26; text-decoration: none; font-size: 20px; font-weight: 800; }
+  .kop img { width: 230px; max-width: 70%; height: auto; }
   .kaart { max-width: 560px; margin: 40px auto; background: #fff; border-radius: 14px; padding: 28px 32px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  h1 { margin: 0 0 12px; font-size: 24px; color: <?php echo esc_html($kleur); ?>; }
+  h1 { margin: 0 0 12px; font-size: 24px; color: #2e2b26; }
   a { color: <?php echo esc_html($kleur); ?>; }
   button { background: #b91c1c; color: #fff; border: 0; border-radius: 8px; padding: 12px 22px; font-size: 16px; font-weight: 600; cursor: pointer; }
 </style>
 </head>
 <body>
-<div class="kop"><a href="<?php echo esc_url(home_url('/')); ?>"><?php echo esc_html(lwt_mc_instelling('kop')); ?></a></div>
+<div class="kop"><a href="<?php echo esc_url(home_url('/')); ?>"><?php echo lwt_mc_logo() ? '<img src="' . esc_url(lwt_mc_logo()) . '" alt="' . esc_attr(lwt_mc_instelling('kop')) . '">' : esc_html(lwt_mc_instelling('kop')); ?></a></div>
 <div class="kaart">
 <h1><?php echo esc_html($titel); ?></h1>
 <?php echo $tekst; // phpcs:ignore WordPress.Security.EscapeOutput -- hierboven opgebouwd en geëscapet ?>

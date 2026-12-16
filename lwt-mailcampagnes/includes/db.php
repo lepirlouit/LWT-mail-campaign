@@ -41,7 +41,7 @@ function lwt_mc_db_installeren()
 ) $c;");
 
     // Status: CONCEPT, BEZIG (gespreide verzending), GEPAUZEERD, KLAAR, GEANNULEERD.
-    // doelgroep: groepen gescheiden door « | » : leden | sympathisanten | rol:<slug>.
+    // doelgroep: groepen gescheiden door « | » : leden | leden_vorig | sympathisanten | rol:<slug>.
     dbDelta("CREATE TABLE " . lwt_mc_tabel('campagnes') . " (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   naam varchar(160) NOT NULL,

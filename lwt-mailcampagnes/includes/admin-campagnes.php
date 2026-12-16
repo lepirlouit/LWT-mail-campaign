@@ -397,7 +397,9 @@ add_action('admin_post_lwt_mc_nieuw', function () {
     lwt_mc_controleer('lwt_mc_nieuw');
     $naam = lwt_mc_post('naam');
     $data = array(
-        'naam' => $naam !== '' ? $naam : 'Nieuwe campagne', 'onderwerp' => '', 'inhoud' => '', 'handtekening_id' => null,
+        'naam' => $naam !== '' ? $naam : 'Nieuwe campagne', 'onderwerp' => '', 'inhoud' => '',
+        // Standaard de eerste handtekening (« Het bestuur »).
+        'handtekening_id' => $wpdb->get_var('SELECT MIN(id) FROM ' . lwt_mc_tabel('handtekeningen')),
         'doelgroep' => 'leden', 'per_uur' => 60, 'opvolging' => 1, 'status' => 'CONCEPT',
         'aangemaakt_door' => get_current_user_id(), 'aangemaakt' => lwt_mc_nu(), 'gewijzigd' => lwt_mc_nu(),
     );

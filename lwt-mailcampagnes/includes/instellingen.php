@@ -9,26 +9,30 @@ function lwt_mc_standaard_instellingen()
 {
     return array(
         // Leeg: de afzender van WordPress / WP Mail SMTP.
-        'afzender_naam'  => get_bloginfo('name'),
-        'afzender_email' => '',
-        'antwoord_email' => '',
+        'afzender_naam'  => 'Leeuwse Wielertoeristen',
+        'afzender_email' => 'info@leeuwsewielertoeristen.be',
+        'antwoord_email' => 'info@leeuwsewielertoeristen.be',
         // Opmaak van de e-mail.
-        'kop'            => get_bloginfo('name'),
-        'kleur'          => '#14315b',
+        'kop'            => 'Leeuwse Wielertoeristen',
+        'kleur'          => '#eb0029',
+        // Logo bovenaan (null = het logo in de plugin; leeg = de titel in tekst).
+        'logo'           => null,
+        'voet_adres'     => "Jan Vanderstraetenstraat 201\n1600 Sint-Pieters-Leeuw",
         // Wie is een « huidig lid » ?
         //  rollen     : WordPress-gebruikers met een van de gekozen rollen;
         //  ledenlijst : rijen van de tabel ledenlijst waar kolom ledenlijst_kolom de waarde ledenlijst_waarde heeft
         //               (standaard lid = ja); naam en e-mail uit ledenlijst zelf.
         'leden_modus'      => 'ledenlijst',
-        'ledenlijst_kolom'  => 'lid',
+        'ledenlijst_kolom'  => 'lid',      // leden dit jaar
+        'ledenlijst_kolom_vorig' => 'lid2022', // leden vorig jaar
         'ledenlijst_waarde' => 'ja',
         'leden_rollen'   => array('subscriber'),
         // Gebruikers die bij Ultimate Member niet « approved » zijn, overslaan.
         'um_goedgekeurd' => 1,
         // Rollen (naast beheerder) die mailcampagnes mogen opstellen en versturen.
         'toegang_rollen' => array(),
-        'voet_lid'          => 'Je ontvangt dit bericht als lid van {{site_naam}}.',
-        'voet_sympathisant' => 'Je ontvangt dit bericht als sympathisant van {{site_naam}}.',
+        'voet_lid'          => 'Je ontvangt dit bericht als lid van de Leeuwse Wielertoeristen.',
+        'voet_sympathisant' => 'Je ontvangt dit bericht als sympathisant van de Leeuwse Wielertoeristen.',
     );
 }
 
