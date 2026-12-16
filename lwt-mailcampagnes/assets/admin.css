@@ -1,0 +1,32 @@
+.lwt-mc .lwt-mc-nieuw { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 16px 0; padding: 12px 14px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
+.lwt-mc .num { text-align: right; }
+.lwt-mc-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1.6; vertical-align: middle; margin-right: 4px; }
+.lwt-mc-badge--ok { background: #d1fae5; color: #065f46; }
+.lwt-mc-badge--wacht { background: #f3f4f6; color: #374151; }
+.lwt-mc-badge--nee { background: #fee2e2; color: #991b1b; }
+.lwt-mc-raster { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.lwt-mc-raster--gelijk { grid-template-columns: 1fr 1fr; margin-top: 24px; }
+@media (max-width: 1100px) { .lwt-mc-raster, .lwt-mc-raster--gelijk { grid-template-columns: 1fr; } }
+.lwt-mc-zijkant .postbox { margin-top: 12px; }
+.lwt-mc-zijkant h2 { font-size: 14px; margin: 18px 0 8px; padding: 0; }
+.lwt-mc-zijkant h2:first-child { margin-top: 4px; }
+.lwt-mc-vinkje { display: block; margin: 4px 0; }
+.lwt-mc-rollen { margin: 6px 0 12px 24px; }
+.lwt-mc details { margin: 6px 0; }
+.lwt-mc details summary { cursor: pointer; color: #2271b1; }
+.lwt-mc-telling { background: #f6f7f7; padding: 8px 10px; border-radius: 4px; }
+.lwt-mc-knoppen { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+.lwt-mc-inline { display: inline; }
+.lwt-mc-gevaar { margin-top: 32px; }
+.lwt-mc-variabelen code { cursor: pointer; }
+.lwt-mc-variabelen code.gekopieerd { background: #d1fae5; }
+.lwt-mc-voorbeeld { width: 100%; max-width: 820px; height: 640px; border: 1px solid #dcdcde; border-radius: 6px; background: #f3f4f6; }
+.lwt-mc-voortgang { height: 10px; background: #e5e7eb; border-radius: 5px; overflow: hidden; max-width: 820px; margin: 16px 0 6px; }
+.lwt-mc-balk { height: 100%; background: #2271b1; transition: width .6s; }
+.lwt-mc-cijfers { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+.lwt-mc-cijfers > div { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; padding: 10px 16px; min-width: 110px; }
+.lwt-mc-cijfers span { display: block; font-size: 26px; font-weight: 600; line-height: 1.2; }
+.lwt-mc-cijfers small { color: #646970; }
+.lwt-mc-fout { color: #991b1b; font-size: 12px; max-width: 320px; }
+.lwt-mc .search-box { margin: 8px 0; }
+.lwt-mc-paginering a, .lwt-mc-paginering strong { display: inline-block; padding: 2px 8px; }

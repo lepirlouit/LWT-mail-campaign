@@ -1,0 +1,51 @@
+# LWT Mailcampagnes
+
+Plugin WordPress pour envoyer des e-mails aux **leden** actuels et aux **sympathisanten** de LWT.
+Interface en néerlandais. Adapté du module « campagnes » du site de la famille de Biolley (sans Who's-Who).
+
+## Fonctions
+
+- **Campagnes** (menu *Mailcampagnes*) : brouillon → proefmail (10 adresses max) → envoi étalé (30 à 600 e-mails/heure),
+  pause / reprise / annulation / renvoi des échecs, copie vers un nouveau brouillon.
+- **Doelgroep** : *Huidige leden*, *Sympathisanten*, ou une rôle WordPress ; plusieurs groupes cumulables,
+  une seule e-mail par adresse (un lid passe avant un sympathisant à la même adresse).
+- **Sympathisanten** : liste gérée dans le plugin (ajout, modification, actif/inactif, suppression),
+  import CSV (`voornaam;achternaam;email;telefoon;notitie`) et export CSV (Excel).
+- **Suivi** : ouvertures (pixel), clics (liens redirigés, l'adresse réelle n'est jamais dans l'URL), désinscriptions.
+- **Afmelden** : lien en pied de chaque e-mail + en-têtes `List-Unsubscribe` / one-click (RFC 8058, exigé par Gmail/Yahoo).
+  Page de confirmation (les antivirus qui suivent les liens ne désinscrivent personne). Liste gérable dans *Afmeldingen*.
+- **Modellen** et **Handtekeningen** réutilisables ; la signature est figée au lancement.
+- Variables : `{{voornaam}}`, `{{achternaam}}`, `{{naam}}`, `{{email}}`, `{{site}}`, `{{site_naam}}`.
+
+## Qui est un « huidig lid » ? (Instellingen)
+
+- **par défaut** les lignes de la table **`ledenlijst`** où `lid` = `ja` (colonne et valeur réglables, casse ignorée) ;
+  nom et e-mail viennent de `ledenlijst` même, sans compte WordPress nécessaire ;
+- ou par **rôles WordPress** (au choix dans *Instellingen*).
+
+En mode rôles, les utilisateurs non approuvés par Ultimate Member (`account_status` ≠ `approved`) sont exclus (option).
+
+## Envoi
+
+Via `wp_mail()`, donc via **WP Mail SMTP** déjà installé. Le plugin envoie par WP-Cron (toutes les minutes) et aussi
+tant que la page de suivi d'une campagne est ouverte. Sur l'hébergement, le mieux est un vrai cron :
+
+```
+define('DISABLE_WP_CRON', true);            // wp-config.php
+* * * * *  wget -q -O - https://<site>/wp-cron.php?doing_wp_cron >/dev/null
+```
+
+Adresse d'expéditeur : une adresse du domaine du site (SPF/DKIM), sinon spam.
+
+## Droits
+
+Recht `lwt_mailcampagnes` : administrateurs par défaut ; d'autres rôles peuvent être ajoutés dans *Instellingen*.
+
+## Tables (`{prefix}mc_…`)
+
+`mc_campagnes`, `mc_ontvangers`, `mc_sympathisanten`, `mc_afmeldingen`, `mc_modellen`, `mc_handtekeningen`.
+Désactiver le plugin ne supprime aucune donnée.
+
+## Installation
+
+Copier `lwt-mailcampagnes/` dans `wp-content/plugins/` (ou téléverser le zip), activer, puis régler *Instellingen*.
