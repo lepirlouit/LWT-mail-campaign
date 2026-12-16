@@ -241,7 +241,9 @@ function lwt_mc_kleur()
 function lwt_mc_logo()
 {
     $logo = lwt_mc_instelling('logo');
-    return $logo === null ? LWT_MC_URL . 'assets/lwt-logo.png' : (string) $logo;
+    $logo = $logo === null ? LWT_MC_URL . 'assets/lwt-logo.png' : (string) $logo;
+    // Site in https maar WordPress ingesteld op http: de messageries tonen liever een beveiligde afbeelding.
+    return ($logo !== '' && strpos(home_url(), 'https://') === 0) ? set_url_scheme($logo, 'https') : $logo;
 }
 
 /**
