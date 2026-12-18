@@ -32,13 +32,16 @@ En mode rôles, les utilisateurs non approuvés par Ultimate Member (`account_st
 
 ## Envoi
 
-Via `wp_mail()`, donc via **WP Mail SMTP** déjà installé. Le plugin envoie par WP-Cron (toutes les minutes) et aussi
-tant que la page de suivi d'une campagne est ouverte. Sur l'hébergement, le mieux est un vrai cron :
+Via `wp_mail()`, donc via **WP Mail SMTP**. Le plugin envoie par WP-Cron et aussi tant que la page de suivi
+d'une campagne est ouverte. L'hébergement permet un cron toutes les 5 minutes au plus fréquent : chaque passage
+rattrape le retard (jusqu'à 10 minutes, 90 secondes d'envoi max), donc le rythme par heure choisi est respecté,
+par petites vagues.
 
 ```
-define('DISABLE_WP_CRON', true);            // wp-config.php
-* * * * *  wget -q -O - https://<site>/wp-cron.php?doing_wp_cron >/dev/null
+*/5 * * * * cd /data/sites/web/leeuwsewielertoeristenbe/www/lwt1 && wp cron event run --due-now >/dev/null 2>&1
 ```
+
+Ensuite, éventuellement, `define('DISABLE_WP_CRON', true);` dans `wp-config.php`.
 
 Adresse d'expéditeur : une adresse du domaine du site (SPF/DKIM), sinon spam.
 

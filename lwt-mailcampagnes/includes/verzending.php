@@ -1,10 +1,12 @@
 <?php
 // Verzending van de campagnes: start, pauze, hervatten, annuleren, en de gespreide verzending.
 //
-// De verzending loopt via WP-Cron (elke minuut, haak lwt_mc_tik) en ook via de pagina van een campagne, die de
+// De verzending loopt via WP-Cron (haak lwt_mc_tik; de cron van de hosting draait om de 5 minuten) en ook via de pagina van een campagne, die de
 // voortgang elke 15 seconden ophaalt en daarbij een ronde doet. Elke lopende campagne stuurt e-mails aan het
 // gekozen debiet (per_uur): de volgende verzending staat telkens 3600 / per_uur seconden later. Een ronde duurt
-// hoogstens 20 seconden en houdt één slot vast (optie lwt_mc_slot), zodat twee rondes nooit samen versturen.
+// hoogstens 90 seconden (via cron; 20 via de pagina) en houdt één slot vast (optie lwt_mc_slot), zodat twee rondes
+// nooit samen versturen. Een ronde haalt de achterstand sinds de vorige in (tot 10 minuten): met een cron om de
+// 5 minuten blijft het gekozen tempo per uur zo behouden, in kleine golven.
 
 if (!defined('ABSPATH')) {
     exit;
@@ -271,26 +273,27 @@ function lwt_mc_slot_nemen()
         return true;
     }
     $sinds = (int) get_option('lwt_mc_slot');
-    if ($sinds && $sinds < time() - 120) { // slot van een afgebroken ronde
+    if ($sinds && $sinds < time() - 300) { // slot van een afgebroken ronde
         delete_option('lwt_mc_slot');
         return add_option('lwt_mc_slot', (string) time(), '', 'no');
     }
     return false;
 }
 
-/** Eén ronde: verstuurt wat aan de beurt is, hoogstens 20 seconden lang. */
+/** Eén ronde: verstuurt wat aan de beurt is, hoogstens 90 seconden lang via cron, 20 via de pagina. */
 function lwt_mc_tik()
 {
     global $wpdb;
     if (!lwt_mc_slot_nemen()) {
         return;
     }
-    $einde = microtime(true) + 20;
+    $via_cron = (defined('WP_CLI') && WP_CLI) || wp_doing_cron();
+    $einde = microtime(true) + ($via_cron ? 90 : 20);
     $tabel = lwt_mc_tabel('campagnes');
     $ontvangers = lwt_mc_tabel('ontvangers');
     try {
         if (function_exists('set_time_limit')) {
-            @set_time_limit(60);
+            @set_time_limit(180);
         }
         // Een e-mail die al 10 minuten « bezig » is, is misschien vertrokken: als mislukt markeren, met de hand
         // opnieuw te versturen.
@@ -299,7 +302,7 @@ function lwt_mc_tik()
             lwt_mc_nu(-600)
         ));
         $verstuurd = 0;
-        while (microtime(true) < $einde && $verstuurd < 60) {
+        while (microtime(true) < $einde && $verstuurd < 150) {
             $c = $wpdb->get_row($wpdb->prepare(
                 "SELECT * FROM $tabel WHERE status = 'BEZIG' AND volgende_verzending IS NOT NULL AND volgende_verzending <= %s ORDER BY volgende_verzending ASC LIMIT 1",
                 lwt_mc_nu()
@@ -341,11 +344,11 @@ function lwt_mc_volgende_versturen($c)
     }
 
     // Volgende verzending: het vorige tijdstip + interval, zodat een cron die wat te laat komt zijn achterstand
-    // inhaalt; maar nooit meer dan 2 minuten achterstand (na een lange stilte niet alles ineens).
+    // inhaalt (cron om de 5 minuten); maar nooit meer dan 10 minuten achterstand (na een lange stilte niet alles ineens).
     // Beide tijden in de tijdzone van de site, op dezelfde manier gelezen (WordPress werkt in UTC).
     $vorige = strtotime($c->volgende_verzending . ' UTC');
     $nu = strtotime(lwt_mc_nu() . ' UTC');
-    $volgende = max($vorige + $interval, $nu - 120 + $interval);
+    $volgende = max($vorige + $interval, $nu - 600 + $interval);
     $wpdb->query($wpdb->prepare("UPDATE $tabel SET volgende_verzending = %s WHERE id = %d", gmdate('Y-m-d H:i:s', $volgende), $c->id));
 
     // Reservering: heeft een andere ronde ze al genomen, dan niet versturen.

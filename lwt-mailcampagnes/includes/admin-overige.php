@@ -346,7 +346,7 @@ function lwt_mc_pagina_instellingen()
 
         <h2>Verzending</h2>
         <p>De e-mails vertrekken via <code>wp_mail</code> (dus via WP Mail SMTP). Volgende ronde van WP-Cron: <?php echo $volgende ? esc_html(wp_date('j M Y H:i:s', $volgende)) : '<strong>niet gepland</strong>'; ?>.
-            <?php echo defined('DISABLE_WP_CRON') && DISABLE_WP_CRON ? 'WP-Cron wordt door een echte cron van de server gestart: goed.' : 'Tip: laat de server elke minuut <code>' . esc_html(site_url('wp-cron.php')) . '</code> oproepen, anders loopt de verzending alleen als iemand de site bezoekt (of de pagina van de campagne openstaat).'; ?></p>
+            <?php echo defined('DISABLE_WP_CRON') && DISABLE_WP_CRON ? 'WP-Cron wordt door een echte cron van de server gestart: goed.' : 'Tip: laat de server om de 5 minuten (of vaker) <code>' . esc_html(site_url('wp-cron.php')) . '</code> oproepen, anders loopt de verzending alleen als iemand de site bezoekt (of de pagina van de campagne openstaat).'; ?></p>
     </div>
     <?php
 }
