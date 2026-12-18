@@ -4,7 +4,7 @@
 // De verzending loopt via WP-Cron (haak lwt_mc_tik; de cron van de hosting draait om de 5 minuten) en ook via de pagina van een campagne, die de
 // voortgang elke 15 seconden ophaalt en daarbij een ronde doet. Elke lopende campagne stuurt e-mails aan het
 // gekozen debiet (per_uur): de volgende verzending staat telkens 3600 / per_uur seconden later. Een ronde duurt
-// hoogstens 90 seconden (via cron; 20 via de pagina) en houdt één slot vast (optie lwt_mc_slot), zodat twee rondes
+// hoogstens 90 seconden (wp-cli; 45 via wp-cron.php, 20 via de pagina) en houdt één slot vast (optie lwt_mc_slot), zodat twee rondes
 // nooit samen versturen. Een ronde haalt de achterstand sinds de vorige in (tot 10 minuten): met een cron om de
 // 5 minuten blijft het gekozen tempo per uur zo behouden, in kleine golven.
 
@@ -280,15 +280,17 @@ function lwt_mc_slot_nemen()
     return false;
 }
 
-/** Eén ronde: verstuurt wat aan de beurt is, hoogstens 90 seconden lang via cron, 20 via de pagina. */
+/** Eén ronde: verstuurt wat aan de beurt is, hoogstens 90 s (wp-cli), 45 s (wp-cron.php) of 20 s (pagina). */
 function lwt_mc_tik()
 {
     global $wpdb;
     if (!lwt_mc_slot_nemen()) {
         return;
     }
-    $via_cron = (defined('WP_CLI') && WP_CLI) || wp_doing_cron();
-    $einde = microtime(true) + ($via_cron ? 90 : 20);
+    // wp-cli: geen tijdslimiet; wp-cron.php via een URL (geplande taak van de hosting): 45 s, onder de limieten
+    // van de webserver; de pagina van een campagne: 20 s.
+    $duur = (defined('WP_CLI') && WP_CLI) ? 90 : (wp_doing_cron() ? 45 : 20);
+    $einde = microtime(true) + $duur;
     $tabel = lwt_mc_tabel('campagnes');
     $ontvangers = lwt_mc_tabel('ontvangers');
     try {

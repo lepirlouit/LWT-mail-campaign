@@ -34,11 +34,13 @@ En mode rôles, les utilisateurs non approuvés par Ultimate Member (`account_st
 
 Via `wp_mail()`, donc via **WP Mail SMTP**. Le plugin envoie par WP-Cron et aussi tant que la page de suivi
 d'une campagne est ouverte. L'hébergement permet un cron toutes les 5 minutes au plus fréquent : chaque passage
-rattrape le retard (jusqu'à 10 minutes, 90 secondes d'envoi max), donc le rythme par heure choisi est respecté,
-par petites vagues.
+rattrape le retard (jusqu'à 10 minutes, 45 secondes d'envoi max par URL), donc le rythme par heure choisi est
+respecté, par petites vagues.
+
+Tâche planifiée Combell (toutes les 5 minutes), URL :
 
 ```
-*/5 * * * * cd /data/sites/web/leeuwsewielertoeristenbe/www/lwt1 && wp cron event run --due-now >/dev/null 2>&1
+https://leeuwsewielertoeristen.be/lwt1/wp-cron.php?doing_wp_cron
 ```
 
 Ensuite, éventuellement, `define('DISABLE_WP_CRON', true);` dans `wp-config.php`.
