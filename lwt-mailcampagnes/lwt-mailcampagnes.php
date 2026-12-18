@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LWT Mailcampagnes
  * Description: E-mails naar de leden sturen: opstellen, proefmail, gespreide verzending, opvolging van openingen en kliks, afmelden in één klik.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Benoît de Biolley
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('LWT_MC_VERSIE', '1.0.0');
+define('LWT_MC_VERSIE', '1.1.0');
 define('LWT_MC_DB_VERSIE', '1');
 define('LWT_MC_PAD', plugin_dir_path(__FILE__));
 define('LWT_MC_URL', plugin_dir_url(__FILE__));
