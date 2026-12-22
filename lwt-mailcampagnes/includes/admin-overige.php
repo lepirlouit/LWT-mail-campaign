@@ -199,26 +199,47 @@ function lwt_mc_pagina_afmeldingen()
     if (!current_user_can(LWT_MC_RECHT)) {
         wp_die('Geen toegang.');
     }
-    $rijen = $wpdb->get_results('SELECT a.*, c.naam campagne FROM ' . lwt_mc_tabel('afmeldingen') . ' a LEFT JOIN ' . lwt_mc_tabel('campagnes') . ' c ON c.id = a.campagne_id ORDER BY a.aangemaakt DESC');
+    $redenen = lwt_mc_afmeldredenen();
+    $toon = isset($_GET['toon']) && isset($redenen[$_GET['toon']]) ? $_GET['toon'] : 'alle';
+    $tabel = lwt_mc_tabel('afmeldingen');
+    $waar = $toon === 'alle' ? '' : $wpdb->prepare(' WHERE a.reden = %s', $toon);
+    $rijen = $wpdb->get_results("SELECT a.*, c.naam campagne FROM $tabel a LEFT JOIN " . lwt_mc_tabel('campagnes') . " c ON c.id = a.campagne_id$waar ORDER BY a.aangemaakt DESC");
+    $aantallen = array('alle' => 0) + array_fill_keys(array_keys($redenen), 0);
+    foreach ($wpdb->get_results("SELECT reden, COUNT(*) n FROM $tabel GROUP BY reden") as $a) {
+        $aantallen[$a->reden] = (int) $a->n;
+        $aantallen['alle'] += (int) $a->n;
+    }
+    $badges = array('afgemeld' => array('afgemeld', 'nee'), 'ongeldig' => array('ongeldig adres', 'wacht'));
     $post = esc_url(admin_url('admin-post.php'));
     ?>
     <div class="wrap lwt-mc">
         <h1>Afmeldingen</h1>
         <?php lwt_mc_meldingen_tonen(); ?>
-        <p class="description">Deze adressen ontvangen geen campagnes meer (leden én sympathisanten). Ze hebben zich afgemeld via de link onderaan een e-mail, of werden hier met de hand toegevoegd.</p>
+        <p class="description">Deze adressen ontvangen geen campagnes meer (leden én sympathisanten).
+            <strong>Afgemeld</strong>: de persoon heeft zich afgemeld via de link onderaan een e-mail, of werd hier met de hand afgemeld.
+            <strong>Ongeldig adres</strong>: het adres bestaat niet (meer), de e-mails komen terug.</p>
         <form method="post" action="<?php echo $post; ?>" class="lwt-mc-nieuw">
             <?php wp_nonce_field('lwt_mc_afmelding'); ?>
             <input type="hidden" name="action" value="lwt_mc_afmelding">
             <input type="email" name="email" class="regular-text" placeholder="adres@voorbeeld.be" required>
-            <button class="button">Afmelden</button>
+            <select name="reden">
+                <?php foreach ($redenen as $k => $label) : ?><option value="<?php echo esc_attr($k); ?>"><?php echo esc_html($label); ?></option><?php endforeach; ?>
+            </select>
+            <button class="button">Toevoegen</button>
         </form>
+        <ul class="subsubsub">
+            <?php $eerste = true; foreach (array('alle' => 'Alle') + $redenen as $k => $label) : ?>
+                <li><?php echo $eerste ? '' : '| '; $eerste = false; ?><a class="<?php echo $toon === $k ? 'current' : ''; ?>" href="<?php echo esc_url(lwt_mc_admin_url('lwt-mc-afmeldingen', array('toon' => $k))); ?>"><?php echo esc_html($label); ?> <span class="count">(<?php echo (int) $aantallen[$k]; ?>)</span></a></li>
+            <?php endforeach; ?>
+        </ul>
         <table class="widefat striped">
-            <thead><tr><th>Adres</th><th>Sinds</th><th>Via campagne</th><th></th></tr></thead>
+            <thead><tr><th>Adres</th><th>Reden</th><th>Sinds</th><th>Via campagne</th><th></th></tr></thead>
             <tbody>
-            <?php if (!$rijen) : ?><tr><td colspan="4">Niemand heeft zich afgemeld.</td></tr><?php endif; ?>
-            <?php foreach ($rijen as $a) : ?>
+            <?php if (!$rijen) : ?><tr><td colspan="5">Geen adressen.</td></tr><?php endif; ?>
+            <?php foreach ($rijen as $a) : $ongeldig = $a->reden === 'ongeldig'; ?>
                 <tr>
                     <td><?php echo esc_html($a->email); ?></td>
+                    <td><?php echo lwt_mc_badge($a->reden, $badges); ?></td>
                     <td><?php echo lwt_mc_datum($a->aangemaakt); ?></td>
                     <td><?php echo $a->campagne_id ? '<a href="' . esc_url(lwt_mc_admin_url('lwt-mc', array('id' => $a->campagne_id))) . '">' . esc_html($a->campagne ? $a->campagne : '#' . $a->campagne_id) . '</a>' : 'met de hand'; ?></td>
                     <td>
@@ -226,7 +247,7 @@ function lwt_mc_pagina_afmeldingen()
                             <?php wp_nonce_field('lwt_mc_herinschrijven'); ?>
                             <input type="hidden" name="action" value="lwt_mc_herinschrijven">
                             <input type="hidden" name="email" value="<?php echo esc_attr($a->email); ?>">
-                            <button class="button-link" data-bevestig="<?php echo esc_attr('Weer e-mails sturen naar ' . $a->email . '? Doe dit alleen op vraag van de persoon zelf.'); ?>">Opnieuw inschrijven</button>
+                            <button class="button-link" data-bevestig="<?php echo esc_attr($ongeldig ? 'Weer e-mails sturen naar ' . $a->email . '? Alleen als het adres opnieuw werkt.' : 'Weer e-mails sturen naar ' . $a->email . '? Doe dit alleen op vraag van de persoon zelf.'); ?>"><?php echo $ongeldig ? 'Adres werkt weer' : 'Opnieuw inschrijven'; ?></button>
                         </form>
                     </td>
                 </tr>
@@ -240,9 +261,10 @@ function lwt_mc_pagina_afmeldingen()
 add_action('admin_post_lwt_mc_afmelding', function () {
     lwt_mc_controleer('lwt_mc_afmelding');
     $email = strtolower(sanitize_email(wp_unslash(isset($_POST['email']) ? $_POST['email'] : '')));
+    $reden = lwt_mc_post('reden', 'afgemeld');
     if (is_email($email)) {
-        lwt_mc_afmelden($email);
-        lwt_mc_melding($email . ' is afgemeld.');
+        lwt_mc_afmelden($email, null, $reden);
+        lwt_mc_melding($email . ($reden === 'ongeldig' ? ' staat nu als ongeldig adres op de lijst.' : ' is afgemeld.'));
     } else {
         lwt_mc_melding('Ongeldig e-mailadres.', 'error');
     }
@@ -272,6 +294,7 @@ function lwt_mc_pagina_instellingen()
     $kolommen = lwt_mc_ledenlijst_kolommen();
     $aantal_leden = count(lwt_mc_ontvangers('leden'));
     $aantal_vorig = lwt_mc_leden_uit_ledenlijst() ? count(lwt_mc_ontvangers('leden_vorig')) : 0;
+    $aantal_oud = lwt_mc_leden_uit_ledenlijst() ? count(lwt_mc_ontvangers('oud_leden')) : 0;
     $volgende = wp_next_scheduled('lwt_mc_tik');
     ?>
     <div class="wrap lwt-mc">
@@ -290,7 +313,7 @@ function lwt_mc_pagina_instellingen()
                             <label class="lwt-mc-vinkje"><input type="checkbox" name="leden_rollen[]" value="<?php echo esc_attr($slug); ?>" <?php checked(in_array($slug, (array) $i('leden_rollen'), true)); ?>> <?php echo esc_html(translate_user_role($naam)); ?> <code><?php echo esc_html($slug); ?></code></label>
                         <?php endforeach; ?>
                     </div>
-                    <label><input type="radio" name="leden_modus" value="ledenlijst" <?php checked($i('leden_modus'), 'ledenlijst'); ?> <?php disabled(!$kolommen); ?>> De tabel <code>ledenlijst</code> (bij elke campagne kies je « Leden dit jaar » en/of « Leden vorig jaar »)</label>
+                    <label><input type="radio" name="leden_modus" value="ledenlijst" <?php checked($i('leden_modus'), 'ledenlijst'); ?> <?php disabled(!$kolommen); ?>> De tabel <code>ledenlijst</code> (bij elke campagne kies je « Leden dit jaar », « Leden vorig jaar » en/of « Oud-leden »: lid noch dit jaar noch vorig jaar)</label>
                     <div class="lwt-mc-rollen">
                     Leden dit jaar: kolom <select name="ledenlijst_kolom">
                         <?php foreach ($kolommen as $k) : ?>
@@ -307,7 +330,8 @@ function lwt_mc_pagina_instellingen()
                     <p class="description">Naam en e-mail komen uit <code>ledenlijst</code> (een lid heeft geen account op de site nodig). Hoofdletters tellen niet: « ja » = « Ja ».
                     <?php if (!$kolommen) : ?><br><strong>Tabel <code>ledenlijst</code> niet gevonden.</strong><?php endif; ?></p>
                     <p><label><input type="checkbox" name="um_goedgekeurd" value="1" <?php checked((int) $i('um_goedgekeurd'), 1); ?>> Bij rollen: gebruikers overslaan die Ultimate Member niet goedgekeurd heeft (in afwachting, afgewezen, gedeactiveerd)</label></p>
-                    <p class="description">Met de huidige instellingen: <strong><?php echo (int) $aantal_leden; ?></strong> adressen van leden dit jaar, <strong><?php echo (int) $aantal_vorig; ?></strong> van leden vorig jaar (zonder afgemelde adressen).</p>
+                    <p class="description">Met de huidige instellingen: <strong><?php echo (int) $aantal_leden; ?></strong> adressen van leden dit jaar, <strong><?php echo (int) $aantal_vorig; ?></strong> van leden vorig jaar, <strong><?php echo (int) $aantal_oud; ?></strong> van oud-leden (zonder afgemelde adressen).</p>
+                    <p class="description">Let op: « Oud-leden » zijn alle vroegere leden in <code>ledenlijst</code> met een e-mailadres, ook wie nooit voor de nieuwsbrief gekozen heeft.</p>
                 </td></tr>
             </table>
 
@@ -328,6 +352,7 @@ function lwt_mc_pagina_instellingen()
                 <tr><th><label for="kleur">Accentkleur</label></th><td><input type="color" id="kleur" name="kleur" value="<?php echo esc_attr(lwt_mc_kleur()); ?>"></td></tr>
                 <tr><th><label for="voet_adres">Adres in de voet</label></th><td><textarea id="voet_adres" name="voet_adres" rows="2" class="regular-text"><?php echo esc_textarea($i('voet_adres')); ?></textarea></td></tr>
                 <tr><th><label for="voet_lid">Voettekst voor leden</label></th><td><input type="text" id="voet_lid" name="voet_lid" class="large-text" value="<?php echo esc_attr($i('voet_lid')); ?>"></td></tr>
+                <tr><th><label for="voet_oud_lid">Voettekst voor oud-leden</label></th><td><input type="text" id="voet_oud_lid" name="voet_oud_lid" class="large-text" value="<?php echo esc_attr($i('voet_oud_lid')); ?>"></td></tr>
                 <tr><th><label for="voet_sympathisant">Voettekst voor sympathisanten</label></th><td><input type="text" id="voet_sympathisant" name="voet_sympathisant" class="large-text" value="<?php echo esc_attr($i('voet_sympathisant')); ?>">
                     <p class="description">Gevolgd door de link « Geen e-mails meer ontvangen ». Variabelen toegelaten, bv. {{site_naam}}.</p></td></tr>
             </table>
@@ -378,6 +403,7 @@ add_action('admin_post_lwt_mc_instellingen', function () {
         'um_goedgekeurd'    => empty($_POST['um_goedgekeurd']) ? 0 : 1,
         'toegang_rollen'    => $rollen('toegang_rollen'),
         'voet_lid'          => lwt_mc_post('voet_lid'),
+        'voet_oud_lid'      => lwt_mc_post('voet_oud_lid'),
         'voet_sympathisant' => lwt_mc_post('voet_sympathisant'),
     );
     update_option('lwt_mc_instellingen', $waarden, false);

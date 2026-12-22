@@ -7,13 +7,17 @@ Interface en néerlandais. Adapté du module « campagnes » du site de la famil
 
 - **Campagnes** (menu *Mailcampagnes*) : brouillon → proefmail (10 adresses max) → envoi étalé (30 à 600 e-mails/heure),
   pause / reprise / annulation / renvoi des échecs, copie vers un nouveau brouillon.
-- **Doelgroep** : *Leden dit jaar* (`lid`), *Leden vorig jaar* (`lid2022`), *Sympathisanten*, ou un rôle WordPress ; plusieurs groupes cumulables,
-  une seule e-mail par adresse (un lid passe avant un sympathisant à la même adresse).
+- **Doelgroep** : *Leden dit jaar* (`lid`), *Leden vorig jaar* (`lid2022`), *Oud-leden*, *Sympathisanten*, ou un rôle WordPress ;
+  plusieurs groupes cumulables, une seule e-mail par adresse (lid > oud-lid > sympathisant à la même adresse).
 - **Sympathisanten** : liste gérée dans le plugin (ajout, modification, actif/inactif, suppression),
   import CSV (`voornaam;achternaam;email;telefoon;notitie`) et export CSV (Excel).
 - **Suivi** : ouvertures (pixel), clics (liens redirigés, l'adresse réelle n'est jamais dans l'URL), désinscriptions.
 - **Afmelden** : lien en pied de chaque e-mail + en-têtes `List-Unsubscribe` / one-click (RFC 8058, exigé par Gmail/Yahoo).
-  Page de confirmation (les antivirus qui suivent les liens ne désinscrivent personne). Liste gérable dans *Afmeldingen*.
+  Page de confirmation (les antivirus qui suivent les liens ne désinscrivent personne). Liste gérable dans *Afmeldingen*,
+  avec une **raison** (colonne `reden`) : *Afgemeld* (la personne elle-même) ou *Ongeldig adres* (l'adresse n'existe
+  pas, les mails reviennent). Les deux bloquent l'envoi ; filtre par raison ; une adresse invalide dont la personne se
+  désinscrit ensuite passe en *Afgemeld* (son choix reste valable si l'adresse refonctionne). Les statistiques d'une
+  campagne ne comptent que les *Afgemeld*.
 - **Modellen** et **Handtekeningen** réutilisables ; la signature est figée au lancement
   (« Het bestuur » créée à l'activation et choisie par défaut).
 - **Mise en page** inspirée de la newsletter Mailchimp de LWT : logo en tête, filet rouge `#eb0029`,
@@ -23,9 +27,14 @@ Interface en néerlandais. Adapté du module « campagnes » du site de la famil
 
 ## Qui est lid ? (Instellingen)
 
-- **par défaut** les lignes de la table **`ledenlijst`** : *Leden dit jaar* = `lid` = `ja`, *Leden vorig jaar* = `lid2022` = `ja`
-  (colonnes et valeur réglables, casse ignorée) ;
+- **par défaut** les lignes de la table **`ledenlijst`** : *Leden dit jaar* = `lid` = `ja`, *Leden vorig jaar* = `lid2022` = `ja`,
+  *Oud-leden* = ni l'un ni l'autre (colonne vide comprise ; tous les anciens membres avec une adresse, abonnés à la
+  newsletter ou non ; pied de mail propre « als oud-lid ») (colonnes et valeur réglables, casse ignorée) ;
   nom et e-mail viennent de `ledenlijst` même, sans compte WordPress nécessaire ;
+  un membre peut avoir **plusieurs adresses** dans `email`, séparées par `;` (ex. `jan@x.be;jan@werk.be`) :
+  chacune reçoit le mail, avec le nom du membre ; doublons envoyés une seule fois, désinscription par adresse ;
+  les **variantes Gmail** (`a.b@gmail.com`, `ab@gmail.com`, `ab+x@googlemail.com` : même boîte) comptent comme une
+  seule adresse, et la désinscription de l'une vaut pour les autres ;
 - ou par **rôles WordPress** (au choix dans *Instellingen*).
 
 En mode rôles, les utilisateurs non approuvés par Ultimate Member (`account_status` ≠ `approved`) sont exclus (option).

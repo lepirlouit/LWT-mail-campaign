@@ -32,6 +32,7 @@ function lwt_mc_standaard_instellingen()
         // Rollen (naast beheerder) die mailcampagnes mogen opstellen en versturen.
         'toegang_rollen' => array(),
         'voet_lid'          => 'Je ontvangt dit bericht als lid van de Leeuwse Wielertoeristen.',
+        'voet_oud_lid'      => 'Je ontvangt dit bericht als oud-lid van de Leeuwse Wielertoeristen.',
         'voet_sympathisant' => 'Je ontvangt dit bericht als sympathisant van de Leeuwse Wielertoeristen.',
     );
 }

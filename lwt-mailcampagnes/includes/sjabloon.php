@@ -248,7 +248,7 @@ function lwt_mc_logo()
 
 /**
  * Volledige e-mail in de opmaak van de club.
- * $opties: onderwerp, handtekening, basis, vars, link, afmelden (adres), pixel (adres), bron (lid|sympathisant).
+ * $opties: onderwerp, handtekening, basis, vars, link, afmelden (adres), pixel (adres), bron (lid|oud_lid|sympathisant).
  */
 function lwt_mc_email($inhoud, array $opties)
 {
@@ -275,8 +275,8 @@ function lwt_mc_email($inhoud, array $opties)
     $tekst = $s ? $c['tekst'] . "\n\n" . $s['tekst'] : $c['tekst'];
     $onderwerp = lwt_mc_vervangen(isset($opties['onderwerp']) ? $opties['onderwerp'] : '', $vars);
 
-    $bron = (isset($opties['bron']) && $opties['bron'] === 'sympathisant') ? 'sympathisant' : 'lid';
-    $voet = lwt_mc_vervangen(lwt_mc_instelling($bron === 'sympathisant' ? 'voet_sympathisant' : 'voet_lid'), $vars);
+    $bron = (isset($opties['bron']) && in_array($opties['bron'], array('sympathisant', 'oud_lid'), true)) ? $opties['bron'] : 'lid';
+    $voet = lwt_mc_vervangen(lwt_mc_instelling('voet_' . $bron), $vars);
     $afmelden = isset($opties['afmelden']) ? $opties['afmelden'] : '';
     $kop = lwt_mc_instelling('kop');
     $site = home_url('/');

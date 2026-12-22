@@ -41,7 +41,7 @@ function lwt_mc_db_installeren()
 ) $c;");
 
     // Status: CONCEPT, BEZIG (gespreide verzending), GEPAUZEERD, KLAAR, GEANNULEERD.
-    // doelgroep: groepen gescheiden door « | » : leden | leden_vorig | sympathisanten | rol:<slug>.
+    // doelgroep: groepen gescheiden door « | » : leden | leden_vorig | oud_leden | sympathisanten | rol:<slug>.
     dbDelta("CREATE TABLE " . lwt_mc_tabel('campagnes') . " (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   naam varchar(160) NOT NULL,
@@ -65,7 +65,7 @@ function lwt_mc_db_installeren()
 ) $c;");
 
     // Ontvangers, vastgelegd bij de start. Status: WACHT, BEZIG, VERZONDEN, MISLUKT, OVERGESLAGEN.
-    // bron: lid of sympathisant. Geen vreemde sleutels: de geschiedenis blijft als een gebruiker verdwijnt.
+    // bron: lid, oud_lid of sympathisant. Geen vreemde sleutels: de geschiedenis blijft als een gebruiker verdwijnt.
     dbDelta("CREATE TABLE " . lwt_mc_tabel('ontvangers') . " (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   campagne_id bigint(20) unsigned NOT NULL,
@@ -91,9 +91,11 @@ function lwt_mc_db_installeren()
 ) $c;");
 
     // Adressen die geen campagnes meer willen ontvangen.
+    // reden: afgemeld (de persoon zelf, via de link of met de hand) of ongeldig (het adres bestaat niet, mails komen terug).
     dbDelta("CREATE TABLE " . lwt_mc_tabel('afmeldingen') . " (
   email varchar(200) NOT NULL,
   campagne_id bigint(20) unsigned DEFAULT NULL,
+  reden varchar(20) NOT NULL DEFAULT 'afgemeld',
   aangemaakt datetime NOT NULL,
   PRIMARY KEY  (email)
 ) $c;");

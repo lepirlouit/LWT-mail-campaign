@@ -90,13 +90,29 @@ function lwt_mc_klik($token, $n)
     return preg_match('#^(https?://|mailto:)#i', $adres) ? $adres : null;
 }
 
-function lwt_mc_afmelden($email, $campagne_id = null)
+/** Redenen waarom een adres geen campagnes meer krijgt: sleutel → label. */
+function lwt_mc_afmeldredenen()
+{
+    return array('afgemeld' => 'Afgemeld', 'ongeldig' => 'Ongeldig adres');
+}
+
+/**
+ * Zet een adres op de lijst Afmeldingen. Reden « afgemeld » (de persoon zelf) of « ongeldig » (het adres bestaat niet).
+ * Een adres dat al op de lijst staat, blijft ongewijzigd; behalve een ongeldig adres waarvan de persoon zich nu zelf
+ * afmeldt: dat wordt « afgemeld », want die keuze moet blijven gelden als het adres later weer werkt.
+ */
+function lwt_mc_afmelden($email, $campagne_id = null, $reden = 'afgemeld')
 {
     global $wpdb;
     $email = strtolower(trim($email));
+    $reden = array_key_exists($reden, lwt_mc_afmeldredenen()) ? $reden : 'afgemeld';
     $wpdb->query($wpdb->prepare(
-        'INSERT IGNORE INTO ' . lwt_mc_tabel('afmeldingen') . ' (email, campagne_id, aangemaakt) VALUES (%s, ' . ($campagne_id ? (int) $campagne_id : 'NULL') . ', %s)',
+        'INSERT INTO ' . lwt_mc_tabel('afmeldingen') . ' (email, campagne_id, reden, aangemaakt) VALUES (%s, ' . ($campagne_id ? (int) $campagne_id : 'NULL') . ', %s, %s)'
+        . " ON DUPLICATE KEY UPDATE campagne_id = IF(reden = 'ongeldig' AND VALUES(reden) = 'afgemeld', VALUES(campagne_id), campagne_id),"
+        . " aangemaakt = IF(reden = 'ongeldig' AND VALUES(reden) = 'afgemeld', VALUES(aangemaakt), aangemaakt),"
+        . " reden = IF(reden = 'ongeldig' AND VALUES(reden) = 'afgemeld', 'afgemeld', reden)",
         $email,
+        $reden,
         lwt_mc_nu()
     ));
 }

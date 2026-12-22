@@ -45,7 +45,7 @@ function lwt_mc_tellingen($id)
     }
     $t['geopend'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $o WHERE campagne_id = %d AND geopend IS NOT NULL", $id));
     $t['geklikt'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $o WHERE campagne_id = %d AND geklikt IS NOT NULL", $id));
-    $t['afgemeld'] = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . lwt_mc_tabel('afmeldingen') . ' WHERE campagne_id = %d', $id));
+    $t['afgemeld'] = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . lwt_mc_tabel('afmeldingen') . " WHERE campagne_id = %d AND reden = 'afgemeld'", $id));
     return $t;
 }
 
@@ -131,9 +131,7 @@ function lwt_mc_campagne_bewerken($c)
     $per_uur_opties = array(30, 60, 120, 180, 300, 600);
     $gekozen = lwt_mc_groepen($c->doelgroep);
     $ontvangers = lwt_mc_ontvangers($c->doelgroep);
-    $aantal_leden = count(array_filter($ontvangers, function ($r) {
-        return $r['bron'] === 'lid';
-    }));
+    $per_bron = array_count_values(array_column($ontvangers, 'bron')) + array('lid' => 0, 'oud_lid' => 0, 'sympathisant' => 0);
     $h = lwt_mc_handtekening($c->handtekening_id);
     $gebruiker = wp_get_current_user();
     $voorbeeld = lwt_mc_email($c->inhoud, array(
@@ -180,7 +178,7 @@ function lwt_mc_campagne_bewerken($c)
                         <?php if (isset($rollen_kop)) : ?></details><?php endif; ?>
                         <p class="lwt-mc-telling">
                             <strong><?php echo count($ontvangers); ?></strong> adressen
-                            (<?php echo (int) $aantal_leden; ?> leden, <?php echo count($ontvangers) - $aantal_leden; ?> sympathisanten),
+                            (<?php echo (int) $per_bron['lid']; ?> leden, <?php echo $per_bron['oud_lid'] ? (int) $per_bron['oud_lid'] . ' oud-leden, ' : ''; ?><?php echo (int) $per_bron['sympathisant']; ?> sympathisanten),
                             zonder dubbels en zonder afgemelde adressen.
                             <br><span class="description">Opslaan om de telling bij te werken.</span>
                         </p>
@@ -362,7 +360,7 @@ function lwt_mc_campagne_volgen($c)
                         }
                     ?></td>
                     <td><?php echo esc_html($r->email); ?></td>
-                    <td><?php echo $r->bron === 'sympathisant' ? 'sympathisant' : 'lid'; ?></td>
+                    <td><?php echo $r->bron === 'sympathisant' ? 'sympathisant' : ($r->bron === 'oud_lid' ? 'oud-lid' : 'lid'); ?></td>
                     <td><?php echo lwt_mc_badge($r->status, lwt_mc_statussen_ontvanger()); ?></td>
                     <td><?php echo lwt_mc_datum($r->verzonden); ?></td>
                     <?php if ($c->opvolging) : ?>

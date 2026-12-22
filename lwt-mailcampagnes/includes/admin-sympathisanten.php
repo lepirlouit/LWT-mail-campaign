@@ -33,7 +33,7 @@ function lwt_mc_pagina_sympathisanten()
         $waar .= $wpdb->prepare(' AND (s.voornaam LIKE %s OR s.achternaam LIKE %s OR s.email LIKE %s OR s.notitie LIKE %s)', $like, $like, $like, $like);
     }
     $afm = lwt_mc_tabel('afmeldingen');
-    $rijen = $wpdb->get_results("SELECT s.*, a.email afgemeld, u.ID lid_id FROM $tabel s
+    $rijen = $wpdb->get_results("SELECT s.*, a.reden afgemeld, u.ID lid_id FROM $tabel s
         LEFT JOIN $afm a ON a.email = s.email
         LEFT JOIN {$wpdb->users} u ON u.user_email = s.email
         WHERE $waar ORDER BY s.achternaam, s.voornaam");
@@ -69,7 +69,7 @@ function lwt_mc_pagina_sympathisanten()
                     <td><?php echo esc_html(wp_trim_words((string) $s->notitie, 12)); ?></td>
                     <td>
                         <?php echo $s->actief ? lwt_mc_badge('ok', array('ok' => array('actief', 'ok'))) : lwt_mc_badge('x', array('x' => array('inactief', 'wacht'))); ?>
-                        <?php if ($s->afgemeld) : ?><?php echo lwt_mc_badge('x', array('x' => array('afgemeld', 'nee'))); ?><?php endif; ?>
+                        <?php if ($s->afgemeld) : ?><?php echo lwt_mc_badge($s->afgemeld, array('afgemeld' => array('afgemeld', 'nee'), 'ongeldig' => array('ongeldig adres', 'wacht'))); ?><?php endif; ?>
                         <?php if ($s->lid_id) : ?><a href="<?php echo esc_url(get_edit_user_link($s->lid_id)); ?>" title="Dit adres hoort ook bij een gebruiker van de site"><?php echo lwt_mc_badge('x', array('x' => array('ook gebruiker', 'wacht'))); ?></a><?php endif; ?>
                     </td>
                     <td><?php echo lwt_mc_datum($s->aangemaakt); ?></td>
@@ -108,14 +108,14 @@ function lwt_mc_sympathisant_formulier($s)
 {
     global $wpdb;
     $post = esc_url(admin_url('admin-post.php'));
-    $afgemeld = $s ? $wpdb->get_var($wpdb->prepare('SELECT aangemaakt FROM ' . lwt_mc_tabel('afmeldingen') . ' WHERE email = %s', $s->email)) : null;
+    $afgemeld = $s ? $wpdb->get_row($wpdb->prepare('SELECT aangemaakt, reden FROM ' . lwt_mc_tabel('afmeldingen') . ' WHERE email = %s', $s->email)) : null;
     ?>
     <div class="wrap lwt-mc">
         <p><a href="<?php echo esc_url(lwt_mc_admin_url('lwt-mc-sympathisanten')); ?>">← Alle sympathisanten</a></p>
         <h1><?php echo $s ? esc_html(trim($s->voornaam . ' ' . $s->achternaam)) : 'Sympathisant toevoegen'; ?></h1>
         <?php lwt_mc_meldingen_tonen(); ?>
         <?php if ($afgemeld) : ?>
-            <div class="notice notice-warning inline"><p>Dit adres heeft zich afgemeld op <?php echo lwt_mc_datum($afgemeld); ?>: het krijgt geen campagnes meer. Zie <a href="<?php echo esc_url(lwt_mc_admin_url('lwt-mc-afmeldingen')); ?>">Afmeldingen</a>.</p></div>
+            <div class="notice notice-warning inline"><p><?php echo $afgemeld->reden === 'ongeldig' ? 'Dit adres is ongeldig sinds ' . lwt_mc_datum($afgemeld->aangemaakt) . ' (de e-mails kwamen terug)' : 'Dit adres heeft zich afgemeld op ' . lwt_mc_datum($afgemeld->aangemaakt); ?>: het krijgt geen campagnes meer. Zie <a href="<?php echo esc_url(lwt_mc_admin_url('lwt-mc-afmeldingen')); ?>">Afmeldingen</a>.</p></div>
         <?php endif; ?>
         <form method="post" action="<?php echo $post; ?>">
             <?php wp_nonce_field('lwt_mc_sympathisant'); ?>
@@ -268,7 +268,7 @@ add_action('admin_post_lwt_mc_sympathisanten_import', function () {
 add_action('admin_post_lwt_mc_sympathisanten_export', function () {
     global $wpdb;
     lwt_mc_controleer('lwt_mc_sympathisanten_export');
-    $rijen = $wpdb->get_results('SELECT s.*, a.email afgemeld FROM ' . lwt_mc_tabel('sympathisanten') . ' s LEFT JOIN ' . lwt_mc_tabel('afmeldingen') . ' a ON a.email = s.email ORDER BY s.achternaam, s.voornaam');
+    $rijen = $wpdb->get_results('SELECT s.*, a.reden afgemeld FROM ' . lwt_mc_tabel('sympathisanten') . ' s LEFT JOIN ' . lwt_mc_tabel('afmeldingen') . ' a ON a.email = s.email ORDER BY s.achternaam, s.voornaam');
     nocache_headers();
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="sympathisanten-' . wp_date('Y-m-d') . '.csv"');
@@ -281,7 +281,7 @@ add_action('admin_post_lwt_mc_sympathisanten_export', function () {
         return preg_match('/^[=+\-@\t\r]/', $w) ? "'" . $w : $w;
     };
     foreach ($rijen as $s) {
-        fputcsv($uit, array_map($cel, array($s->voornaam, $s->achternaam, $s->email, $s->telefoon, $s->notitie, $s->actief ? 'ja' : 'nee', $s->afgemeld ? 'ja' : 'nee', $s->aangemaakt)), ';');
+        fputcsv($uit, array_map($cel, array($s->voornaam, $s->achternaam, $s->email, $s->telefoon, $s->notitie, $s->actief ? 'ja' : 'nee', $s->afgemeld === 'ongeldig' ? 'ongeldig adres' : ($s->afgemeld ? 'ja' : 'nee'), $s->aangemaakt)), ';');
     }
     fclose($uit);
     exit;

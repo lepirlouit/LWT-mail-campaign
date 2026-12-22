@@ -3,6 +3,7 @@
 // Een doelgroep is een lijst groepen gescheiden door « | »:
 //   leden            de leden van dit jaar (Instellingen: tabel ledenlijst, kolom lid; of WordPress-rollen)
 //   leden_vorig      de leden van vorig jaar (tabel ledenlijst, kolom lid2022)
+//   oud_leden        de oud-leden: in ledenlijst, maar lid noch dit jaar noch vorig jaar
 //   sympathisanten   de actieve sympathisanten (beheerd in de plugin)
 //   rol:<slug>       de WordPress-gebruikers met die rol
 
@@ -16,7 +17,7 @@ function lwt_mc_groepen($doelgroep)
     $groepen = array();
     foreach (explode('|', (string) $doelgroep) as $g) {
         $g = trim($g);
-        if ($g === 'leden' || $g === 'leden_vorig' || $g === 'sympathisanten') {
+        if ($g === 'leden' || $g === 'leden_vorig' || $g === 'oud_leden' || $g === 'sympathisanten') {
             $groepen[$g] = $g;
         } elseif (strpos($g, 'rol:') === 0 && preg_match('/^[a-z0-9_-]+$/i', substr($g, 4))) {
             $groepen[$g] = $g;
@@ -39,6 +40,9 @@ function lwt_mc_groep_label($g)
     if ($g === 'leden_vorig') {
         return 'Leden vorig jaar';
     }
+    if ($g === 'oud_leden') {
+        return 'Oud-leden';
+    }
     if ($g === 'sympathisanten') {
         return 'Sympathisanten';
     }
@@ -59,6 +63,7 @@ function lwt_mc_beschikbare_groepen()
     $groepen = array('leden' => 'Leden dit jaar');
     if (lwt_mc_leden_uit_ledenlijst()) {
         $groepen['leden_vorig'] = 'Leden vorig jaar';
+        $groepen['oud_leden'] = 'Oud-leden';
     }
     $groepen['sympathisanten'] = 'Sympathisanten';
     foreach (wp_roles()->get_names() as $slug => $naam) {
@@ -91,11 +96,14 @@ function lwt_mc_ledenlijst_kolom($groep = 'leden')
     return (string) lwt_mc_instelling($groep === 'leden_vorig' ? 'ledenlijst_kolom_vorig' : 'ledenlijst_kolom');
 }
 
-/** Waar als de tabel ledenlijst bestaat, met e-mail, voornaam, naam en de kolom die aangeeft wie lid is. */
+/** Waar als de tabel ledenlijst bestaat, met e-mail, voornaam, naam en de kolom(men) die aangeven wie lid is. */
 function lwt_mc_ledenlijst_bruikbaar($groep = 'leden')
 {
     $kolommen = lwt_mc_ledenlijst_kolommen();
-    return !array_diff(array('email', 'voornaam', 'naam', lwt_mc_ledenlijst_kolom($groep)), $kolommen);
+    $nodig = $groep === 'oud_leden'
+        ? array(lwt_mc_ledenlijst_kolom('leden'), lwt_mc_ledenlijst_kolom('leden_vorig'))
+        : array(lwt_mc_ledenlijst_kolom($groep));
+    return !array_diff(array_merge(array('email', 'voornaam', 'naam'), $nodig), $kolommen);
 }
 
 /**
@@ -110,19 +118,32 @@ function lwt_mc_leden_ledenlijst($groep = 'leden')
     if (!lwt_mc_ledenlijst_bruikbaar($groep)) {
         return array();
     }
-    $kolom = lwt_mc_ledenlijst_kolom($groep);
     $waarde = strtolower(trim((string) lwt_mc_instelling('ledenlijst_waarde')));
-    $rijen = $wpdb->get_results($wpdb->prepare(
-        "SELECT voornaam, naam, email FROM ledenlijst WHERE LOWER(TRIM(`" . esc_sql($kolom) . "`)) = %s AND email LIKE %s ORDER BY naam, voornaam",
-        $waarde,
-        '%@%'
-    ));
+    if ($groep === 'oud_leden') {
+        // Oud-leden: lid noch dit jaar noch vorig jaar (een lege kolom telt als « niet lid »).
+        $dit = esc_sql(lwt_mc_ledenlijst_kolom('leden'));
+        $vorig = esc_sql(lwt_mc_ledenlijst_kolom('leden_vorig'));
+        $rijen = $wpdb->get_results($wpdb->prepare(
+            "SELECT voornaam, naam, email FROM ledenlijst WHERE LOWER(TRIM(IFNULL(`$dit`, ''))) <> %s AND LOWER(TRIM(IFNULL(`$vorig`, ''))) <> %s AND email LIKE %s ORDER BY naam, voornaam",
+            $waarde,
+            $waarde,
+            '%@%'
+        ));
+    } else {
+        $kolom = lwt_mc_ledenlijst_kolom($groep);
+        $rijen = $wpdb->get_results($wpdb->prepare(
+            "SELECT voornaam, naam, email FROM ledenlijst WHERE LOWER(TRIM(`" . esc_sql($kolom) . "`)) = %s AND email LIKE %s ORDER BY naam, voornaam",
+            $waarde,
+            '%@%'
+        ));
+    }
+    $bron = $groep === 'oud_leden' ? 'oud_lid' : 'lid';
     $uit = array();
     foreach ($rijen as $r) {
         foreach (preg_split('#[\s,;/]+#', (string) $r->email) as $email) {
             if ($email !== '') {
                 $uit[] = array(
-                    'bron' => 'lid', 'gebruiker_id' => null, 'sympathisant_id' => null,
+                    'bron' => $bron, 'gebruiker_id' => null, 'sympathisant_id' => null,
                     'email' => $email, 'voornaam' => (string) $r->voornaam, 'achternaam' => (string) $r->naam,
                 );
             }
@@ -168,18 +189,43 @@ function lwt_mc_niet_goedgekeurd()
     )));
 }
 
+/**
+ * Sleutel om dubbels te herkennen: het adres in kleine letters; voor Gmail (gmail.com, googlemail.com) ook zonder
+ * punten en zonder « +… » in het deel voor de @, want a.b+x@gmail.com en ab@gmail.com komen in dezelfde mailbox.
+ */
+function lwt_mc_adres_sleutel($email)
+{
+    $email = strtolower(trim((string) $email));
+    $at = strrpos($email, '@');
+    if ($at === false) {
+        return $email;
+    }
+    $lokaal = substr($email, 0, $at);
+    $domein = substr($email, $at + 1);
+    if ($domein === 'gmail.com' || $domein === 'googlemail.com') {
+        $plus = strpos($lokaal, '+');
+        if ($plus !== false) {
+            $lokaal = substr($lokaal, 0, $plus);
+        }
+        return str_replace('.', '', $lokaal) . '@gmail.com';
+    }
+    return $email;
+}
+
+/** Afgemelde adressen, als sleutels van lwt_mc_adres_sleutel() (een Gmail-variant van een afgemeld adres telt ook). */
 function lwt_mc_afgemelde_adressen()
 {
     global $wpdb;
-    return array_flip(array_map('strtolower', $wpdb->get_col('SELECT email FROM ' . lwt_mc_tabel('afmeldingen'))));
+    return array_flip(array_map('lwt_mc_adres_sleutel', $wpdb->get_col('SELECT email FROM ' . lwt_mc_tabel('afmeldingen'))));
 }
 
 // ---------- Ontvangers ----------
 
 /**
  * Ontvangers van een doelgroep: één regel per adres (een gedeeld adres krijgt maar één e-mail; een lid gaat voor
- * op een sympathisant met hetzelfde adres), zonder afgemelde of ongeldige adressen.
- * Elke regel: bron, gebruiker_id, sympathisant_id, email, voornaam, achternaam.
+ * op een oud-lid en een oud-lid op een sympathisant met hetzelfde adres; Gmail-varianten zoals a.b@gmail.com en ab@gmail.com tellen als één adres,
+ * het eerste wordt gebruikt), zonder afgemelde of ongeldige adressen.
+ * Elke regel: bron (lid, oud_lid of sympathisant), gebruiker_id, sympathisant_id, email, voornaam, achternaam.
  */
 function lwt_mc_ontvangers($doelgroep)
 {
@@ -190,15 +236,17 @@ function lwt_mc_ontvangers($doelgroep)
 
     $voeg_toe = function (array $r) use (&$gezien, $afgemeld) {
         $email = strtolower(trim($r['email']));
-        if (!is_email($email) || isset($afgemeld[$email]) || isset($gezien[$email])) {
+        $sleutel = lwt_mc_adres_sleutel($email);
+        if (!is_email($email) || isset($afgemeld[$sleutel]) || isset($gezien[$sleutel])) {
             return;
         }
         $r['email'] = $email;
-        $gezien[$email] = $r;
+        $gezien[$sleutel] = $r;
     };
 
     if (lwt_mc_leden_uit_ledenlijst()) {
-        foreach (array('leden', 'leden_vorig') as $groep) {
+        // Volgorde = voorrang bij een gedeeld adres: leden dit jaar, vorig jaar, dan oud-leden.
+        foreach (array('leden', 'leden_vorig', 'oud_leden') as $groep) {
             if (in_array($groep, $groepen, true)) {
                 foreach (lwt_mc_leden_ledenlijst($groep) as $r) {
                     $voeg_toe($r);
