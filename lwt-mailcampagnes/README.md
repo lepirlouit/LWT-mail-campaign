@@ -37,13 +37,37 @@ d'une campagne est ouverte. L'hébergement permet un cron toutes les 5 minutes a
 rattrape le retard (jusqu'à 10 minutes, 45 secondes d'envoi max par URL), donc le rythme par heure choisi est
 respecté, par petites vagues.
 
-Tâche planifiée Combell (toutes les 5 minutes), URL :
+### Cron (en place depuis le 21/12/2026)
+
+WP-Cron est lancé par la **crontab SSH** de l'hébergement, toutes les 5 minutes :
 
 ```
-https://leeuwsewielertoeristen.be/lwt1/wp-cron.php?doing_wp_cron
+*/5 * * * * /data/sites/web/leeuwsewielertoeristenbe/bin/lwt-wpcron.sh
 ```
 
-Ensuite, éventuellement, `define('DISABLE_WP_CRON', true);` dans `wp-config.php`.
+Le script `~/bin/lwt-wpcron.sh` appelle WP-Cron et écrit une ligne par passage (date + code HTTP) dans
+`~/logs/lwt-cron.log` :
+
+```sh
+#!/bin/sh
+LOG=/data/sites/web/leeuwsewielertoeristenbe/logs/lwt-cron.log
+CODE=$(/usr/local/bin/curl -s -m 60 -o /dev/null -w '%{http_code}' 'https://leeuwsewielertoeristen.be/lwt1/wp-cron.php?doing_wp_cron')
+echo "$(date '+%F %T') http=$CODE" >> "$LOG"
+```
+
+`wp-config.php` contient `define( 'DISABLE_WP_CRON', true );` : les visites ne déclenchent plus WP-Cron, seule
+la crontab le fait. Si la crontab est supprimée, enlever cette ligne, sinon plus rien ne part (sauf page de
+suivi ouverte).
+
+Pièges du gestionnaire de cron Combell :
+
+- `* * * * *` (toutes les minutes) est accepté (`crontab -T` : valide, rien dans `crontab -s`) mais ne
+  tourne **jamais** : 5 minutes est le minimum réel.
+- Une commande composée directement dans la crontab (`;`, `$(…)`, redirections) ne s'est jamais exécutée :
+  passer par un script.
+- `crontab -e` ignore `EDITOR` et ouvre toujours vim ; `crontab -l` pour lire.
+- Vérifier : `tail ~/logs/lwt-cron.log` (une ligne toutes les 5 minutes) et
+  `wp cron event list --path=www/lwt1 | grep lwt_mc`.
 
 Adresse d'expéditeur : une adresse du domaine du site (SPF/DKIM), sinon spam.
 
